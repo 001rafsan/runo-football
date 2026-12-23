@@ -1,37 +1,29 @@
-// What RUNO Football shows: the score and the clock, whose ball, and the move buttons with their odds
-import { MOVES, shotNeed, ZONES } from './engine.js';
+// What RUNO Football shows: the score, shots left, golden goal, and a hint to pull back a disc and let go
+import { teamOf } from './engine.js';
 import { TEAM } from './board.js';
-const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]), TN = ['লাল দল', 'নীল দল'];
-const odds = need => `${bn(7 - need)}/৬`;
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]), TN = ['লাল', 'নীল'];
 export default {
   tapRolls: false,
-  badge: (G, p) => bn(G.goals[p % 2]),
-  made: (G, p) => G.ball === p % 2,
-  color: (G, p) => TEAM[p % 2],
-  status(G, p, me, on) { if (G.over) return TN[p % 2]; return on ? 'বল পায়ে' : G.ball === p % 2 ? 'আক্রমণে' : 'রক্ষণে'; },
+  badge: (G, p) => bn(G.goals[teamOf(p)]),
+  made: (G, p) => G.goals[teamOf(p)] > G.goals[1 - teamOf(p)],
+  color: (G, p) => TEAM[teamOf(p)],
+  status(G, p, me, on) { if (on && !G.over) return 'শট নিচ্ছে'; return `${TN[teamOf(p)]} দল · ${bn(G.goals[teamOf(p)])} গোল`; },
   score(G, name, me) {
-    const pr = G.prog(), where = pr >= 7 ? 'বক্সের কাছে' : pr >= 5 ? 'প্রতিপক্ষের অর্ধে' : pr >= 3 ? 'মাঝমাঠে' : 'নিজের অর্ধে';
-    return `<b>${TN[0]} ${bn(G.goals[0])} - ${bn(G.goals[1])} ${TN[1]}</b><br>সময় ${bn(G.minute())}' · বল ${TN[G.ball]}-এর, ${where}<br>তুমি: ${TN[me % 2]}`;
+    const t = teamOf(me); let h = `<b>${TN[0]} ${bn(G.goals[0])} - ${bn(G.goals[1])} ${TN[1]}</b> · তুমি ${TN[t]} দল · ${bn(G.target)} গোলে জয়`;
+    h += G.golden ? '<br><b>গোল্ডেন গোল!</b> যে আগে গোল দেবে, সে জিতবে' : `<br>শট বাকি ${bn(Math.max(0, G.limit - G.shots))}`;
+    if (!G.over && G.turn === me) h += '<br>তোমার একটা গুটি চেপে ধরে পেছনে টানো, তারপর ছেড়ে দাও';
+    return h;
   },
-  buttons(G, me, mine) {
-    if (G.over || G.turn !== me) return [];
-    const b = [['pass', ''], ['dribble', 'blue'], ['long', 'alt']].map(([k, cls]) => ({ html: `${MOVES[k].name}<small>${bn(MOVES[k].gain)} ঘর · সফল ${odds(MOVES[k].need)}</small>`, a: { t: k }, cls }));
-    if (G.canShoot()) b.unshift({ html: `শট!<small>গোলের সম্ভাবনা ${odds(shotNeed(G.prog()))}</small>`, a: { t: 'shoot' }, cls: 'red' });
-    return b;
-  },
-  botWait: () => 800,
+  buttons: () => [],
+  botWait: () => 700,
+  why: () => 'এখন তোমার পালা নয়',
   async show(ctx, p, a, res) {
-    const { sfx } = ctx; if (!res) return;
-    const nm = MOVES[res.kind].name;
-    if (res.goal) { sfx.win(); ctx.burst('গোওওল!', '#ffe14a'); ctx.act(p, 'joy', 2); ctx.say(p, 'গোল!', 'joy'); }
-    else if (res.saved) { sfx.hit(2); ctx.burst('সেভ!', '#7fe0ff'); ctx.say(p, 'কিপার আটকে দিল', 'cry'); }
-    else if (res.lost) { sfx.no(); ctx.say(p, `${nm} হলো না, বল হাতছাড়া`, 'cry'); }
-    else { sfx.play(); ctx.say(p, res.skill ? `দারুণ ${nm}! এক ঘর বেশি` : `${nm} সফল`, res.skill ? 'joy' : ''); }
-    if (res.half) { await ctx.sleep(700); ctx.burst('বিরতি', '#fff'); }
-    await ctx.sleep(250);
+    const { sfx } = ctx; if (!res?.frames) return;
+    sfx.tick();
+    if (res.goal >= 0) { sfx.special(); ctx.burst('গোল!', TEAM[res.goal]); if (teamOf(p) === res.goal) { ctx.say(p, 'গোওওল!', 'joy'); ctx.act(p, 'joy', 1.2); } else ctx.say(p, 'আত্মঘাতী গোল!', 'cry'); }
+    else if (!res.touched) ctx.say(p, 'বলে লাগল না', 'cry');
+    if (res.golden) ctx.toast('সমান! এখন গোল্ডেন গোল');
+    await ctx.sleep(150);
   },
-  end(G, me, name) {
-    const tie = G.goals[0] === G.goals[1], rows = [...Array(G.n).keys()].sort((a, b) => G.goals[b % 2] - G.goals[a % 2]).map(p => [p, `${bn(G.goals[p % 2])} গোল`, `${TN[p % 2]} · ${bn(G.scorers.filter(s => s.p === p).length)}টা নিজে`]);
-    return { title: tie ? 'ড্র!' : null, rows, goal: `ফল: ${TN[0]} ${bn(G.goals[0])} - ${bn(G.goals[1])} ${TN[1]}` };
-  },
+  end(G) { const rows = [...Array(G.n).keys()].sort((a, b) => (G.winners.includes(b) ? 1 : 0) - (G.winners.includes(a) ? 1 : 0)).map(p => [p, G.winners.includes(p) ? 'জয়ী' : 'হার', `${TN[teamOf(p)]} দল · ${bn(G.goals[teamOf(p)])} গোল`]); return { rows, goal: `${bn(G.target)} গোল আগে দাও` }; },
 };
