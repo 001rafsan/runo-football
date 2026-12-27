@@ -1,6 +1,9 @@
 // What the menu, the rules page and the cards of RUNO Football say and look like
 const BIG = { P: 'PULL', D: 'FLICK', L: 'BOUNCE', S: 'GOAL!' }, SUB = { P: 'টানো', D: 'ছোড়ো', L: 'দেয়ালে লাফ', S: 'গোল' };
 export default {
+  // the menu's mood (vibe.js) and the game's own place (public/home)
+  vibe: { name: 'football', motif: 'confetti', start: 'কিক অফ', line: 'গুটি টানো, ছাড়ো, জালে বল জড়াও', vars: { hot: '#38e07a', ink: '#00260f', r: '6px', skew: '-6deg', track: '-.03em' }, keys: [['Enter', 'শুরু'], ['← →', 'কতজন'], ['Esc', 'মেনু']] },
+  home: { bg: '#07070a', ember: '#c8ffd8', glow: [0.2, 0.9, 0.45], core: [0.9, 1, 0.9] },
   key: 'football', tag: 'FOOTBALL', top: 'FLICK MATCH', piece: 'শট',
   showcase: [['g', 'P'], ['b', 'D'], ['r', 'S'], ['y', 'L'], ['g', 'D'], ['r', 'P'], ['b', 'S'], ['y', 'P'], ['o', 'L'], ['x', 'back']],
   toss: [['g', 'P'], ['b', 'D'], ['r', 'S'], ['y', 'L'], ['o', 'P'], ['p', 'D'], ['g', 'S'], ['b', 'L']],
